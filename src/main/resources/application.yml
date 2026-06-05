@@ -1,0 +1,103 @@
+server:
+  port: 8000
+  # Let in-flight requests finish before the browser/context is torn down.
+  shutdown: graceful
+
+spring:
+  application:
+    name: chase-service-recorder
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  # Emit snake_case JSON so payloads/responses use requester, session_label,
+  # total_captured, ... rather than camelCase.
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    serialization:
+      write-dates-as-timestamps: false
+      indent-output: false
+    # Include null fields in responses (e.g. "active_user": null in /session/start).
+    default-property-inclusion: always
+  web:
+    resources:
+      static-locations: classpath:/static/
+
+# ── Operability: Actuator health / info / metrics ────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+
+# ── Recorder configuration ──────────────────────────────────────────────────
+# These are the safe defaults (prod URLs, headless). To run against pre-prod with
+# a headed browser, activate the 'preprod' profile (see application-preprod.yml):
+#   mvn spring-boot:run -Dspring-boot.run.profiles=preprod
+# Any single value can also be overridden with a RECORDER_<NAME> OS environment
+# variable (Spring relaxed binding) or a --recorder.<name>=... command-line arg.
+recorder:
+  # Target environment
+  base-url: https://secure.chase.com
+  login-url: https://secure.chase.com/web/auth/dashboard
+
+  # Where to dump WireMock stubs (relative to the process working directory)
+  recordings-root: ./recordings
+
+  # Browser behavior
+  headless: true
+  slow-mo: 100                 # ms delay between actions
+  viewport-width: 1920
+  viewport-height: 1080
+  navigation-timeout: 60000    # ms
+  default-wait: 5000           # ms after navigation
+
+  # WireMock stub defaults
+  wiremock-priority: 5
+  wiremock-status-default: 200
+
+  # URL patterns to capture (regex). Empty = capture all XHR/fetch.
+  capture-patterns:
+    - "/svc/"
+    - "/api/"
+    - "/content/"
+    - "/split/"
+    - "/web-api/"
+
+  # URL patterns to IGNORE (static assets, analytics, etc.)
+  ignore-patterns:
+    - "\\.(js|css|png|jpg|gif|svg|woff|ttf|ico)(\\?|$)"
+    - "google-analytics"
+    - "doubleclick"
+    - "facebook\\.com"
+    - "cdn\\.optimizely"
+    - "nr-data\\.net"
+    - "demdex\\.net"
+
+  # ── Platform configuration (see DESIGN.md) ────────────────────────────────
+  # These groups define the contract for the multi-tenant platform. Defaults keep
+  # the recorder in single-user / local-disk mode so it boots cleanly out of the box.
+
+  # Selects the RecordingStore implementation.
+  storage:
+    mode: local              # local (disk) | remote (central server)
+
+  # Phase P2 — centralized recording store. Required when storage.mode=remote.
+  central:
+    url: ""                  # base URL of the centralized mock server
+    client-id: ""            # service-to-service client id (mTLS or oauth2-client-credentials)
+
+  # Phase P3 — replay session behavior.
+  replay:
+    token-ttl-seconds: 3600
+
+  # Phase P1 — enterprise SSO (OIDC). Wired in once the IdP is chosen.
+  sso:
+    issuer-uri: ""           # e.g. https://corp-okta/.../.well-known/openid-configuration
+
+  # Phase P3 — Chase static UI deployment in private cloud.
+  static-site:
+    url: ""                  # base URL the user is redirected to for replay

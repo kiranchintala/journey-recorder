@@ -1,0 +1,9 @@
+# Pre-prod profile — activate with: --spring.profiles.active=preprod
+# (or env var SPRING_PROFILES_ACTIVE=preprod). This is how you run the recorder
+# for real: it points at the pre-prod environment and launches a *headed* Chrome
+# window so you can log in yourself. Only values that differ from application.yml
+# are listed here.
+recorder:
+  base-url: https://secure01ea.chase.com
+  login-url: https://secure01ea.chase.com/web/auth/dashboard#/dashboard/overview
+  headless: false

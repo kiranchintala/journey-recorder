@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chase Service Recorder</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%232563eb'/><text x='16' y='22' font-size='18' text-anchor='middle' fill='white' font-weight='bold'>⊕</text></svg>" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f8f9fc; --surface: #ffffff; --surface-alt: #f1f4f9;
+    --border: #e2e7ef; --border-light: #eef1f6;
+    --navy: #0f1d3d; --navy-light: #1a2d5a;
+    --blue: #2563eb; --blue-hover: #1d4ed8; --blue-light: #eff6ff; --blue-pale: #dbeafe;
+    --green: #059669; --green-light: #ecfdf5; --green-pale: #d1fae5;
+    --amber: #d97706; --amber-light: #fffbeb; --amber-pale: #fef3c7;
+    --red: #dc2626; --red-light: #fef2f2;
+    --purple: #7c3aed; --purple-light: #f5f3ff;
+    --text: #1e293b; --text-mid: #475569; --text-light: #94a3b8;
+  }
+  body { font-family: 'Inter', -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+  @keyframes slideUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes progressStripe { 0% { background-position: 0 0; } 100% { background-position: 40px 0; } }
+  .animate-in { animation: slideUp 0.3s ease-out; }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── Layout ──────────────────────────────── */
+  .header { background: var(--navy); color: #fff; padding: 0 32px; display: flex; justify-content: space-between; align-items: center; height: 64px; }
+  .header-logo { display: flex; align-items: center; gap: 14px; }
+  .header-icon { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; }
+  .header-title { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
+  .header-sub { font-size: 11px; opacity: 0.6; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+
+  .stepper { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 32px; }
+  .stepper-inner { max-width: 900px; margin: 0 auto; display: flex; align-items: center; gap: 0; }
+  .step-item { display: flex; align-items: center; flex: 1; }
+  .step-circle { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; flex-shrink: 0; transition: all 0.3s; }
+  .step-circle.active { background: var(--blue); color: #fff; }
+  .step-circle.done { background: var(--green); color: #fff; }
+  .step-circle.pending { background: var(--surface-alt); color: var(--text-light); }
+  .step-label { font-size: 13px; font-weight: 500; color: var(--text-mid); margin-left: 8px; white-space: nowrap; }
+  .step-label.active { font-weight: 700; color: var(--navy); }
+  .step-line { flex: 1; height: 2px; margin: 0 12px; border-radius: 1px; transition: background 0.3s; }
+  .step-line.done { background: var(--green); }
+  .step-line.pending { background: var(--border); }
+
+  main { max-width: 900px; margin: 0 auto; padding: 28px 24px; }
+
+  /* ── Card ─────────────────────────────────── */
+  .card { background: var(--surface); border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04); margin-bottom: 20px; }
+  .card-header { padding: 20px 24px 16px; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: flex-start; }
+  .card-header-left h2 { font-size: 16px; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 10px; }
+  .card-header-left p { font-size: 13px; color: var(--text-light); margin-top: 4px; margin-left: 30px; }
+  .card-body { padding: 24px; }
+
+  /* ── Form ─────────────────────────────────── */
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 13px; font-weight: 600; color: var(--text); }
+  .field label .req { color: var(--red); }
+  .field .help { font-size: 11px; color: var(--text-light); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  input[type="text"], input[type="password"], input[type="number"], select {
+    padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border);
+    font-size: 14px; color: var(--text); background: var(--surface); outline: none;
+    font-family: inherit; transition: border-color 0.2s, box-shadow 0.2s; width: 100%;
+  }
+  input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-light); }
+
+  /* ── Buttons ──────────────────────────────── */
+  .btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.15s; font-family: inherit; border: none; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--blue); color: #fff; padding: 10px 20px; font-size: 14px; }
+  .btn-primary:hover:not(:disabled) { background: var(--blue-hover); }
+  .btn-lg { padding: 14px 28px; font-size: 15px; }
+  .btn-sm { padding: 6px 14px; font-size: 12px; }
+  .btn-success { background: var(--green); color: #fff; padding: 10px 20px; font-size: 14px; }
+  .btn-success:hover:not(:disabled) { background: #047857; }
+  .btn-danger { background: var(--red); color: #fff; padding: 10px 20px; font-size: 14px; }
+  .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+  .btn-ghost { background: transparent; color: var(--text-mid); border: 1px solid var(--border); padding: 10px 20px; font-size: 14px; }
+  .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); }
+  .btn-outline { background: transparent; color: var(--blue); border: 1.5px solid var(--blue); padding: 6px 14px; font-size: 12px; }
+  .btn-outline:hover:not(:disabled) { background: var(--blue-light); }
+  .btn-amber { background: var(--amber); color: #fff; padding: 10px 20px; font-size: 14px; }
+  .btn-amber:hover:not(:disabled) { background: #b45309; }
+  .btn-header { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.2); padding: 6px 14px; font-size: 12px; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn-header:hover { background: rgba(255,255,255,0.1); }
+
+  /* ── Badge ────────────────────────────────── */
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; font-size: 11px; font-weight: 600; border-radius: 999px; }
+  .badge-lg { padding: 4px 12px; font-size: 13px; }
+  .badge-blue { color: var(--blue); background: rgba(37,99,235,0.08); border: 1px solid rgba(37,99,235,0.15); }
+  .badge-green { color: var(--green); background: rgba(5,150,105,0.08); border: 1px solid rgba(5,150,105,0.15); }
+  .badge-amber { color: var(--amber); background: rgba(217,119,6,0.08); border: 1px solid rgba(217,119,6,0.15); }
+  .badge-purple { color: var(--purple); background: rgba(124,58,237,0.08); border: 1px solid rgba(124,58,237,0.15); }
+  .badge-gray { color: var(--text-light); background: rgba(148,163,184,0.08); border: 1px solid rgba(148,163,184,0.15); }
+  .badge-red { color: var(--red); background: rgba(220,38,38,0.08); border: 1px solid rgba(220,38,38,0.15); }
+
+  /* ── Status Pill ──────────────────────────── */
+  .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+  .status-recording .status-dot { animation: pulse 2s ease-in-out infinite; }
+
+  /* ── Callout ──────────────────────────────── */
+  .callout { border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.6; }
+  .callout-blue { background: var(--blue-light); border: 1px solid var(--blue-pale); color: var(--navy-light); }
+  .callout-amber { background: var(--amber-light); border: 1px solid var(--amber-pale); color: #92400e; }
+  .callout code { background: rgba(0,0,0,0.06); padding: 1px 6px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+
+  /* ── URL Row ──────────────────────────────── */
+  .url-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border-light); }
+  .url-num { width: 28px; height: 28px; border-radius: 50%; background: var(--blue-light); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--blue); flex-shrink: 0; }
+  .url-row input { flex: 1; }
+  .url-arrows button { background: none; border: none; cursor: pointer; font-size: 14px; padding: 4px; color: var(--text-light); }
+  .url-arrows button:disabled { opacity: 0.3; cursor: default; }
+  .url-remove { background: none; border: none; cursor: pointer; color: var(--red); font-size: 18px; padding: 0 4px; opacity: 0.6; }
+  .url-remove:hover { opacity: 1; }
+
+  /* ── Progress Bar ─────────────────────────── */
+  .progress-bar { height: 8px; border-radius: 4px; background: var(--surface-alt); overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+  .progress-fill.active {
+    background: repeating-linear-gradient(45deg, var(--blue), var(--blue) 10px, rgba(37,99,235,0.8) 10px, rgba(37,99,235,0.8) 20px);
+    background-size: 40px 40px; animation: progressStripe 1s linear infinite;
+  }
+  .progress-fill.done { background: var(--green); }
+
+  /* ── Call List ─────────────────────────────── */
+  .call-list { max-height: 300px; overflow-y: auto; border-radius: 8px; border: 1px solid var(--border-light); }
+  .call-row { padding: 8px 14px; font-size: 12px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; }
+  .call-row:nth-child(even) { background: var(--surface-alt); }
+  .call-method { color: var(--text-mid); font-weight: 600; width: 44px; text-align: center; }
+  .call-url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ── Recordings Browser ───────────────────── */
+  .lob-block { background: var(--surface-alt); border-radius: 10px; border: 1px solid var(--border-light); overflow: hidden; margin-bottom: 12px; }
+  .lob-header { padding: 12px 16px; background: var(--navy); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .req-header { padding: 10px 16px 6px; font-size: 13px; font-weight: 600; color: var(--text-mid); }
+  .session-card { margin: 0 12px 8px; padding: 12px 16px; background: var(--surface); border-radius: 8px; border: 1px solid var(--border); cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: all 0.15s; }
+  .session-card:hover { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-light); }
+
+  /* ── Stub Viewer ──────────────────────────── */
+  .stub-row { border-bottom: 1px solid var(--border-light); }
+  .stub-summary { padding: 12px 0; cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .stub-arrow { color: var(--text-light); font-size: 11px; transition: transform 0.2s; }
+  .stub-arrow.open { transform: rotate(90deg); }
+  .stub-path { flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stub-json { padding: 12px 16px; margin: 0 0 12px 24px; background: var(--surface-alt); border-radius: 8px; border: 1px solid var(--border-light); font-size: 11px; font-family: 'JetBrains Mono', monospace; color: var(--text-mid); white-space: pre-wrap; overflow-x: auto; max-height: 350px; overflow-y: auto; line-height: 1.6; }
+
+  /* ── Toast ─────────────────────────────────── */
+  .toast { position: fixed; bottom: 24px; right: 24px; z-index: 1000; border-radius: 10px; padding: 12px 20px; font-size: 14px; font-weight: 500; box-shadow: 0 4px 20px rgba(0,0,0,0.12); display: flex; align-items: center; gap: 10px; max-width: 420px; animation: slideUp 0.3s ease-out; }
+  .toast-close { background: none; border: none; cursor: pointer; font-size: 16px; padding: 0 0 0 8px; }
+
+  /* ── Empty State ──────────────────────────── */
+  .empty { text-align: center; padding: 60px 24px; }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.3; }
+  .empty h3 { font-size: 16px; font-weight: 600; color: var(--text-mid); margin-bottom: 8px; }
+  .empty p { font-size: 14px; color: var(--text-light); max-width: 340px; margin: 0 auto; }
+
+  /* ── Current URL indicator ────────────────── */
+  .current-url { background: var(--blue-light); border-radius: 8px; padding: 10px 16px; font-size: 13px; color: var(--navy-light); font-family: 'JetBrains Mono', monospace; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+  .current-url .dot { animation: pulse 1.5s ease-in-out infinite; font-size: 10px; color: var(--blue); }
+
+  .actions-row { display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-light); }
+  .flex-center { display: flex; justify-content: center; }
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<!-- React via CDN — no npm/build required -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+const API = window.location.origin + "/api/v1";
+
+const TYPE_BADGE = { service: "badge-blue", content: "badge-purple", split: "badge-amber", api: "badge-green", other: "badge-gray" };
+const TYPE_LABEL = { service: "Service", content: "Content", split: "Split", api: "API", other: "Other" };
+
+// ── API helper ──────────────────────────────────────────────────
+async function apiFetch(path, method = "GET", body = null) {
+  const opts = { method, headers: { "Content-Type": "application/json" } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(`${API}${path}`, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  return data;
+}
+
+// ── App ─────────────────────────────────────────────────────────
+function App() {
+  const [step, setStep] = useState(1);
+  const [session, setSession] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  // Step 1
+  const [requester, setRequester] = useState("");
+  const [lob, setLob] = useState("cards");
+  const [sessionLabel, setSessionLabel] = useState("");
+
+  // Step 2 — Live capture (passive; user drives the Chrome window manually)
+  const [showSwap, setShowSwap] = useState(false);
+  const [swapUser, setSwapUser] = useState("");
+  const [swapPass, setSwapPass] = useState("");
+
+  // Step 4
+  const [recordings, setRecordings] = useState(null);
+  const [viewingStubs, setViewingStubs] = useState(null);
+  const [expandedStub, setExpandedStub] = useState(null);
+
+  const showToast = useCallback((message, type = "info") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 5000);
+  }, []);
+
+  // ── Handlers ──────────────────────────────────────────────────
+  const handleStart = async () => {
+    setLoading(true);
+    try {
+      const s = await apiFetch("/session/start", "POST", {
+        requester, lob, session_label: sessionLabel || undefined,
+      });
+      setSession(s);
+      showToast("Browser opened — log in there and start navigating.", "success");
+      setStep(2);
+    } catch (e) { showToast("Could not start: " + e.message, "error"); }
+    finally { setLoading(false); }
+  };
+
+  const handleStopAndSave = async () => {
+    if (!session) return;
+    if (!confirm("Stop recording and save captured stubs to disk?")) return;
+    setLoading(true);
+    try {
+      const summary = await apiFetch("/session/stop", "POST");
+      setSession(null);
+      showToast("Saved " + summary.stubs_generated + " stubs.", "success");
+      setStep(4); loadRecordings();
+    } catch (e) { showToast("Stop failed: " + e.message, "error"); }
+    finally { setLoading(false); }
+  };
+
+  const handleSwapUser = async () => {
+    setLoading(true);
+    try {
+      const s = await apiFetch("/swap-user", "POST", { username: swapUser, password: swapPass, preserve_recordings: true });
+      setSession(s); setShowSwap(false); setSwapUser(""); setSwapPass("");
+      showToast("Switched to " + swapUser, "success");
+    } catch (e) { showToast("Swap failed: " + e.message, "error"); }
+    finally { setLoading(false); }
+  };
+
+  const loadRecordings = async () => {
+    try { const d = await apiFetch("/recordings"); setRecordings(d.recordings); }
+    catch (e) { showToast("Could not load recordings", "error"); }
+  };
+
+  const loadStubs = async (l, r, s) => {
+    try { const d = await apiFetch("/recordings/" + l + "/" + r + "/" + s); setViewingStubs({ lob: l, requester: r, session: s, ...d }); }
+    catch (e) { showToast("Could not load stubs", "error"); }
+  };
+
+  const newSession = () => { setStep(1); setSession(null); setViewingStubs(null); setRecordings(null); };
+
+  const canStart = !!requester;
+
+  // Poll /session/status while on the live-capture step so counters tick up
+  // as the user drives Chrome manually.
+  useEffect(() => {
+    if (step !== 2 || !session) return;
+    const id = setInterval(async () => {
+      try {
+        const s = await apiFetch("/session/status");
+        setSession(s);
+      } catch (e) { /* tolerate transient errors */ }
+    }, 2000);
+    return () => clearInterval(id);
+  }, [step, session?.session_id]);
+
+  const statusStyle = (status) => {
+    const map = { idle: { c: "var(--text-light)", bg: "rgba(148,163,184,0.08)" }, authenticating: { c: "var(--amber)", bg: "rgba(217,119,6,0.08)" }, recording: { c: "var(--green)", bg: "rgba(5,150,105,0.08)" }, navigating: { c: "var(--blue)", bg: "rgba(37,99,235,0.08)" }, completed: { c: "var(--text-light)", bg: "rgba(148,163,184,0.08)" }, error: { c: "var(--red)", bg: "rgba(220,38,38,0.08)" } };
+    const s = map[status] || map.idle;
+    return { color: s.c, background: s.bg, border: "1px solid " + s.c + "20" };
+  };
+  const statusLabel = { idle: "Ready", authenticating: "Logging in...", recording: "Recording", navigating: "Navigating...", completed: "Completed", error: "Error" };
+
+  return (
+    <div>
+      {/* Header */}
+      <header className="header">
+        <div className="header-logo">
+          <div className="header-icon">⊕</div>
+          <div>
+            <div className="header-title">Service Recorder</div>
+            <div className="header-sub">WireMock Stub Capture</div>
+          </div>
+        </div>
+        <div className="header-right">
+          {session && (
+            <span className={"status-pill" + (session.status === "recording" ? " status-recording" : "")} style={statusStyle(session.status)}>
+              <span className="status-dot" style={{ background: statusStyle(session.status).color }}></span>
+              {statusLabel[session.status] || session.status}
+            </span>
+          )}
+          {session && step !== 4 && (
+            <button
+              className="btn-header"
+              style={{ background: "var(--red)", borderColor: "var(--red)" }}
+              disabled={loading}
+              onClick={handleStopAndSave}
+            >
+              ⏹ Stop & Save
+            </button>
+          )}
+          {(step === 3 || step === 4) && <button className="btn-header" onClick={newSession}>+ New Session</button>}
+          {step !== 4 && <button className="btn-header" onClick={() => { setStep(4); loadRecordings(); }}>📁 All Recordings</button>}
+        </div>
+      </header>
+
+      {/* Stepper */}
+      <div className="stepper">
+        <div className="stepper-inner">
+          {[{ n: 1, l: "Login" }, { n: 2, l: "Capture" }, { n: 4, l: "Recordings" }].map((s, i, arr) => (
+            <div key={s.n} className="step-item">
+              <div className={"step-circle " + (step > s.n ? "done" : step === s.n ? "active" : "pending")}>
+                {step > s.n ? "✓" : (i + 1)}
+              </div>
+              <span className={"step-label" + (step === s.n ? " active" : "")}>{s.l}</span>
+              {i < arr.length - 1 && <div className={"step-line " + (step > s.n ? "done" : "pending")}></div>}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Content */}
+      <main>
+        {/* ── STEP 1 ─────────────────────────────────────────── */}
+        {step === 1 && (
+          <div className="animate-in">
+            <div className="card">
+              <div className="card-header"><div className="card-header-left"><h2>📝 New Recording</h2><p>Label this recording — we&apos;ll open a browser for you to drive</p></div></div>
+              <div className="card-body">
+                <div className="callout callout-blue" style={{ marginBottom: 20 }}>
+                  <strong>How this works:</strong> Click Start, a Chrome window opens on the pre-prod login page,
+                  you log in and navigate as normal, then click Stop &amp; Save. Your credentials never leave that browser.
+                </div>
+                <div className="grid-2" style={{ marginBottom: 16 }}>
+                  <div className="field"><label>Your Name <span className="req">*</span></label><input type="text" placeholder="e.g. John Smith" value={requester} onChange={e => setRequester(e.target.value)} /><span className="help">Who is making this recording?</span></div>
+                  <div className="field"><label>Line of Business</label>
+                    <select value={lob} onChange={e => setLob(e.target.value)}>
+                      <option value="cards">💳 Cards</option><option value="banking">🏦 Banking</option>
+                      <option value="mortgage">🏠 Mortgage</option><option value="auto">🚗 Auto</option>
+                      <option value="investments">📈 Investments</option><option value="business">🏢 Business Banking</option>
+                      <option value="other">📋 Other</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="field" style={{ marginBottom: 24 }}><label>Recording Label</label><input type="text" placeholder="Optional — e.g. payment-flow, account-overview" value={sessionLabel} onChange={e => setSessionLabel(e.target.value)} /><span className="help">A short name so you can find this recording later</span></div>
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <button className="btn btn-primary btn-lg" disabled={!canStart || loading} onClick={handleStart}>
+                    {loading ? "Opening browser..." : "▶ Open Browser & Start Recording"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── STEP 2 ─ Live capture (user drives Chrome manually) ─── */}
+        {step === 2 && (
+          <div className="animate-in">
+            <div className="card">
+              <div className="card-header">
+                <div className="card-header-left">
+                  <h2>⏺ Live Capture</h2>
+                  <p>Drive the Chrome window we opened — every XHR/fetch is captured automatically</p>
+                </div>
+                {session && <span className="badge badge-green badge-lg">{session.active_user ? "Logged in as " + session.active_user : "Recording"}</span>}
+              </div>
+              <div className="card-body">
+                <div className="callout callout-amber" style={{ marginBottom: 20 }}>
+                  <strong>How to use:</strong> The Chrome window we opened is recording your every move.
+                  Navigate through the screens and flows you want to capture, then click <strong>Stop &amp; Save</strong>
+                  below (or in the header) when you&apos;re done.
+                </div>
+
+                {session?.current_url && (
+                  <div className="current-url">
+                    <span className="dot">●</span>{session.current_url}
+                  </div>
+                )}
+
+                <div style={{ marginTop: 8, marginBottom: 20 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
+                    <h4 style={{ fontSize: 13, fontWeight: 600, color: "var(--text-mid)" }}>
+                      Captured so far
+                    </h4>
+                    <span style={{ fontSize: 22, fontWeight: 700, color: "var(--navy)" }}>
+                      {session?.total_captured || 0} <span style={{ fontSize: 13, color: "var(--text-light)", fontWeight: 500 }}>calls</span>
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    {Object.entries(session?.calls_by_type || {}).map(([type, count]) => (
+                      <span key={type} className={"badge badge-lg " + (TYPE_BADGE[type] || "badge-gray")}>
+                        {TYPE_LABEL[type] || type}: {count}
+                      </span>
+                    ))}
+                    {!Object.keys(session?.calls_by_type || {}).length && (
+                      <span style={{ fontSize: 13, color: "var(--text-light)" }}>
+                        Navigate in Chrome to start capturing…
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="actions-row">
+                  <button className="btn btn-danger btn-lg" disabled={loading || !session} onClick={handleStopAndSave}>
+                    {loading ? "Saving..." : "⏹ Stop & Save"}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Swap User */}
+            <div className="card">
+              <div className="card-header"><div className="card-header-left"><h2>👤 Switch User</h2><p>Need to record with a different user? Swap without losing your recordings</p></div></div>
+              <div className="card-body">
+                {!showSwap ? (
+                  <button className="btn btn-ghost" onClick={() => setShowSwap(true)}>Switch to a different user</button>
+                ) : (
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 12, alignItems: "end" }}>
+                    <div className="field"><label>New Username</label><input type="text" value={swapUser} onChange={e => setSwapUser(e.target.value)} /></div>
+                    <div className="field"><label>New Password</label><input type="password" value={swapPass} onChange={e => setSwapPass(e.target.value)} /></div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button className="btn btn-amber" disabled={!swapUser || !swapPass || loading} onClick={handleSwapUser}>Swap</button>
+                      <button className="btn btn-ghost" onClick={() => setShowSwap(false)}>Cancel</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── STEP 4 ─────────────────────────────────────────── */}
+        {step === 4 && (
+          <div className="animate-in">
+            <div className="card">
+              <div className="card-header">
+                <div className="card-header-left"><h2>📦 Recorded Stubs</h2><p>Browse all recordings by LOB and requester. Click any session to view stubs.</p></div>
+                <button className="btn btn-ghost btn-sm" onClick={loadRecordings}>↻ Refresh</button>
+              </div>
+              <div className="card-body">
+                {!recordings || Object.keys(recordings).length === 0 ? (
+                  <div className="empty"><div className="empty-icon">📂</div><h3>No recordings yet</h3><p>Start a new session and record some pages to see your WireMock stubs here.</p></div>
+                ) : (
+                  Object.entries(recordings).map(([lobKey, requesters]) => (
+                    <div key={lobKey} className="lob-block">
+                      <div className="lob-header">🏢 {lobKey.toUpperCase()}</div>
+                      {Object.entries(requesters).map(([reqKey, sessions]) => (
+                        <div key={reqKey}>
+                          <div className="req-header">👤 {reqKey}</div>
+                          {Object.entries(sessions).map(([sessKey, info]) => (
+                            <div key={sessKey} className="session-card" onClick={() => loadStubs(lobKey, reqKey, sessKey)}>
+                              <div>
+                                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>📋 {sessKey}</div>
+                                <div style={{ fontSize: 12, color: "var(--text-light)" }}>{(info.metadata || {}).total_stubs || 0} stubs total</div>
+                              </div>
+                              <div style={{ display: "flex", gap: 6 }}>
+                                {info.stub_counts && Object.entries(info.stub_counts).map(([t, ct]) => (
+                                  <span key={t} className={"badge " + (TYPE_BADGE[t] || "badge-gray")}>{t}: {ct}</span>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {viewingStubs && (
+              <div className="card">
+                <div className="card-header">
+                  <div className="card-header-left"><h2>📄 Stubs: {viewingStubs.session}</h2><p>{viewingStubs.lob} / {viewingStubs.requester} — {viewingStubs.total} stubs</p></div>
+                  <button className="btn btn-ghost btn-sm" onClick={() => { setViewingStubs(null); setExpandedStub(null); }}>✕ Close</button>
+                </div>
+                <div style={{ padding: "0 24px 24px", maxHeight: 600, overflowY: "auto" }}>
+                  {(viewingStubs.stubs || []).map((stub, i) => (
+                    <div key={i} className="stub-row">
+                      <div className="stub-summary" onClick={() => setExpandedStub(expandedStub === i ? null : i)}>
+                        <span className={"stub-arrow" + (expandedStub === i ? " open" : "")}>▶</span>
+                        <span className={"badge " + (TYPE_BADGE[stub.type] || "badge-gray")}>{stub.type}</span>
+                        <span style={{ fontWeight: 600, color: "var(--text-mid)", width: 50 }}>{(stub.mapping || {}).request ? stub.mapping.request.method : ""}</span>
+                        <span className="stub-path">{(stub.mapping || {}).request ? stub.mapping.request.urlPathPattern : stub.filename}</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: ((stub.mapping || {}).response || {}).status < 400 ? "var(--green)" : "var(--red)" }}>
+                          {((stub.mapping || {}).response || {}).status || 200}
+                        </span>
+                      </div>
+                      {expandedStub === i && <div className="stub-json">{JSON.stringify(stub.mapping, null, 2)}</div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex-center" style={{ paddingTop: 8 }}>
+              <button className="btn btn-primary btn-lg" onClick={newSession}>+ Start a New Recording</button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Toast */}
+      {toast && (
+        <div className="toast" style={{
+          background: toast.type === "success" ? "var(--green-light)" : toast.type === "error" ? "var(--red-light)" : toast.type === "warning" ? "var(--amber-light)" : "var(--blue-light)",
+          color: toast.type === "success" ? "var(--green)" : toast.type === "error" ? "var(--red)" : toast.type === "warning" ? "var(--amber)" : "var(--blue)",
+          border: "1px solid " + (toast.type === "success" ? "var(--green-pale)" : toast.type === "error" ? "rgba(220,38,38,0.2)" : toast.type === "warning" ? "var(--amber-pale)" : "var(--blue-pale)"),
+        }}>
+          <span style={{ fontSize: 18 }}>{toast.type === "success" ? "✓" : toast.type === "error" ? "✕" : toast.type === "warning" ? "⚠" : "ℹ"}</span>
+          <span style={{ flex: 1 }}>{toast.message}</span>
+          <button className="toast-close" style={{ color: "inherit" }} onClick={() => setToast(null)}>×</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

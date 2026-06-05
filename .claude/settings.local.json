@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn -q -DskipTests compile)",
+      "Bash(break)",
+      "Bash(curl -sf -o /dev/null http://localhost:8000/api/v1/recordings)",
+      "Bash(curl -s -w \"\\\\n[HTTP %{http_code}]\\\\n\" http://localhost:8000/api/v1/session/status)",
+      "Bash(curl -s http://localhost:8000/api/v1/recordings)",
+      "Bash(python3 -m json.tool)",
+      "Bash(curl -s -o /dev/null -w \"GET / -> HTTP %{http_code}\\\\n\" http://localhost:8000/)",
+      "Bash(curl -s -X POST http://localhost:8000/api/v1/session/stop -o /dev/null -w \"stop-attempt: HTTP %{http_code}\\\\n\")",
+      "Bash(pkill -f \"spring-boot:run\")",
+      "Bash(pkill -f \"ChaseRecorderApplication\")",
+      "Bash(xargs kill -9)",
+      "Bash(java -jar target/chase-service-recorder-1.0.0.jar --recorder.headless=true)",
+      "Bash(echo \"launched pid $!\")",
+      "Bash(curl -s -o /dev/null -w \"GET /api/v1/recordings -> HTTP %{http_code}\\\\n\" http://localhost:8000/api/v1/recordings)",
+      "Bash(curl -s -w \" <- /session/status [HTTP %{http_code}]\\\\n\" http://localhost:8000/api/v1/session/status)",
+      "Bash(pkill -f \"chase-service-recorder-1.0.0.jar\")",
+      "Bash(java -jar target/chase-service-recorder-1.0.0.jar --spring.profiles.active=preprod --recorder.headless=true)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('current_url:', d.get\\('current_url'\\)\\); print\\('status:', d.get\\('status'\\)\\)\")",
+      "Bash(curl -s -X POST http://localhost:8000/api/v1/session/stop -o /dev/null -w \"stop -> HTTP %{http_code}\\\\n\")",
+      "Bash(curl -s \"https://repo1.maven.org/maven2/org/projectlombok/lombok/maven-metadata.xml\")",
+      "Bash(curl -s -w \"  [HTTP %{http_code}]\\\\n\" -X POST http://localhost:8000/api/v1/session/start -H \"Content-Type: application/json\" -d '{\"lob\":\"cards\"}')",
+      "Bash(curl -s -w \"  [HTTP %{http_code}]\\\\n\" -X POST http://localhost:8000/api/v1/session/start -H \"Content-Type: application/json\" -d '{not json')",
+      "Bash(curl -s -w \"  [HTTP %{http_code}]\\\\n\" http://localhost:8000/actuator/health)",
+      "Bash(mkdir -p service)",
+      "Bash(mv browser/BrowserManager.java service/)",
+      "Bash(mv capture/NetworkInterceptor.java service/)",
+      "Bash(mv wiremock/WireMockGenerator.java service/)",
+      "Bash(mv session/NoActiveSessionException.java service/)",
+      "Bash(java -jar /Users/kiranchintala/Documents/workspace-test-improvements/chase-recorder/target/chase-service-recorder-1.0.0.jar --recorder.headless=true)",
+      "Bash(grep -rniE \"port of|app/[a-z]|\\\\.py\\\\b|pydantic|fastapi|uvicorn|asyncio|python|dotenv|HTTPException|original \\(implementation|python\\)|parse_qs|_get_active_session\" src/main/java src/main/resources --include=*.java --include=*.yml -l)",
+      "Bash(grep -rniE \"port of|app/[a-z]|\\\\.py\\\\b|pydantic|fastapi|uvicorn|asyncio|python|dotenv|HTTPException|original \\(implementation|python\\)|parse_qs|_get_active_session\" src/main/java src/main/resources --include=*.java --include=*.yml)",
+      "Bash(grep -vE '^\\\\.git$|^\\\\.DS_Store$')"
+    ]
+  }
+}
